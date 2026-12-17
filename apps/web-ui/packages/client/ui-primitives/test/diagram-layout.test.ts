@@ -26,6 +26,7 @@ describe("spatial diagram detection and wide-run splitting", () => {
     ],
     ["arrow flow", "text", "   begin\n     ↓\n   adjust\n     ↓\n   stop"],
     ["spot comparison", "text", "  A        B\n  ●        ⬮"],
+    ["emoji comparison", "text", "  A        B\n  👩‍🔬       👨‍🔬"],
     ["block plot", "text", "   ▄\n   █\n   ▀"],
     ["wave plot", "text", "A   ∿∿∿∿\nB   ∿∿∿∿"],
     ["ASCII directory tree", "txt", "src/\n|-- index.ts\n`-- utils.ts"],

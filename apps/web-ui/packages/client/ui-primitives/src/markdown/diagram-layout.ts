@@ -28,9 +28,21 @@ const WIDE_EAST_ASIAN_CHAR =
 const DIAGRAM_SYMBOL = /[·\u2190-\u22ff\u2460-\u26ff\u2b00-\u2bff]/u;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const SYMBOL_ROW = /^[ \t·∿\u2190-\u21ff\u2580-\u25ff\u2b00-\u2bff\p{Emoji_Presentation}]+$/u;
+const EMOJI = /\p{Emoji_Presentation}|\p{Emoji}\ufe0f/u;
 
 /** Character cap for per-run width alignment spans to keep huge blocks fast. */
 export const MAX_DIAGRAM_ALIGN_CHARS = 16_000;
+
+function isSymbolRow(line: string): boolean {
+  if (SYMBOL_ROW.test(line)) return /\S/u.test(line);
+  if (line.length > MAX_DIAGRAM_ALIGN_CHARS || !EMOJI.test(line)) return false;
+
+  // A joined emoji can include code points that are not symbols on their own.
+  for (const { segment } of GRAPHEMES.segment(line)) {
+    if (!EMOJI.test(segment) && !SYMBOL_ROW.test(segment)) return false;
+  }
+  return true;
+}
 
 /** Text with a shared advance, or a symbol with a fixed column count. */
 export interface DiagramTextRun {
@@ -60,11 +72,12 @@ export function isSpatialDiagramCode(code: string, lang: string | undefined): bo
   for (const line of lines) {
     if (BOX_DRAWING_RUN.test(line)) return true;
     if (lines.length > 1) {
-      if (SYMBOL_ROW.test(line) && /\S/u.test(line)) {
+      if (isSymbolRow(line)) {
         symbolRows += 1;
         if (symbolRows >= 2 || /\S[ \t]{2,}\S/u.test(line)) return true;
       }
-      if (/[ \t]{2,}[∿\u2580-\u259f]{3,}/u.test(line)) return true;
+      // Only the final two spaces before a plot matter. Avoid rescanning long gaps.
+      if (/[ \t]{2}[∿\u2580-\u259f]{3,}/u.test(line)) return true;
     }
     if (BOX_DRAWING_CHAR.test(line)) {
       boxDrawingLines += 1;
@@ -98,7 +111,7 @@ export function splitDiagramRuns(text: string): readonly DiagramTextRun[] | unde
   for (const { segment, index } of GRAPHEMES.segment(text)) {
     // Limit element count for symbol-dense output such as pixel art.
     if (runs.length > 2048) return undefined;
-    const emoji = /\p{Emoji_Presentation}|\ufe0f/u.test(segment);
+    const emoji = EMOJI.test(segment);
     const symbol = emoji || DIAGRAM_SYMBOL.test(segment);
     const nextWide = !symbol && WIDE_EAST_ASIAN_CHAR.test(segment);
     if (!symbol && nextWide === wide) continue;
