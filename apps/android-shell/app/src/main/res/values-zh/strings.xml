@@ -82,4 +82,10 @@
     <string name="drawer_title">切换电脑</string>
     <string name="drawer_active_badge">当前</string>
     <string name="drawer_all_hosts">全部电脑列表</string>
+    <string name="notification_turn">任务完成</string>
+    <string name="notification_error">任务失败</string>
+    <string name="notification_approval">等待授权</string>
+    <string name="notification_question">等待回复</string>
+    <string name="notification_test">测试通知</string>
+    <string name="notification_private">有新的任务动态</string>
 </resources>

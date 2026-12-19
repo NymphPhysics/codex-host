@@ -51,9 +51,15 @@ export function NotificationsRow({ t }: NotificationsRowProps): ReactNode {
     };
     refresh();
     if (!shellMode) return;
+    // Android WebView can keep focus while system notification settings cover the app.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [shellMode]);
 

@@ -17,6 +17,14 @@ The app version comes from the repository root `package.json`. Release builds re
 
 Inside a session, the WebView runs full-bleed with zero swipe-gesture conflicts; the left Web sidebar footer exposes a **Switch computer** action via a minimal zero-credential JavaScript bridge (`__codexhostAndroidHostSwitcher`) that opens the native host-switcher bottom sheet (falling back to a slim top micro-pill when connected to an older Web server without the sidebar action). Once a session page has committed visibly, transient network drops or app switches keep the live WebView mounted so the Web UI's own connection loop can recover silently; initial offline launches retry automatically when connectivity returns, and background OS WebView renderer evictions reconnect automatically on resume.
 
+## Task notifications
+
+Open **Settings → General → Notifications** in a paired computer's Web UI to enable task reminders for that computer. Grant the system permission when prompted. Android's app notification settings have separate channels for completions, failures, approvals and questions, shared across computers. The test notification uses the completion channel.
+
+The live page skips reminders for the conversation or room currently in view. Tap a notification to open its computer and conversation or room. The public lock-screen version hides the title and message. Android's lock-screen settings determine which version is shown.
+
+Delivery requires a connected Web UI with the native notification bridge and a WebView supporting both `WEB_MESSAGE_LISTENER` and `DOCUMENT_START_SCRIPT`. A suspended or discarded WebView can miss notifications. The APK does not keep a background connection or subscribe to a push service.
+
 ## Pairing and security
 
 - Scan the computer’s `<origin>#token=<secret>` QR code or enter its address and token manually. Native login sends `POST /api/auth/login` as JSON without redirects or an `Origin` header. The token never becomes a WebView URL. A successful response must include the expected host-only, HttpOnly sign-in cookie. `401` means the token is invalid; `429` prompts the user to wait.

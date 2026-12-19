@@ -126,6 +126,7 @@ internal class HostListActivity : NativeActivity() {
                         BrowserBoundary.initialize(uiExecutor)
                         BrowserBoundary.deleteProfileData(applicationContext, profile.id)
                         store.delete(profile.id)
+                        TaskNotifications(this@HostListActivity).clear(profile.id)
                         refresh()
                     } catch (cancelled: CancellationException) {
                         throw cancelled

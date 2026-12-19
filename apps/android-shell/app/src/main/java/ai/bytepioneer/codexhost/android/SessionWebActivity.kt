@@ -107,6 +107,7 @@ internal class SessionWebActivity : NativeActivity() {
     }
 
     private val uploads = AttachmentPicker(this) { tell(R.string.picker_error) }
+    private val notifications = NotificationBridge(this)
     private val pendingAudioPermissionRequests = mutableListOf<PermissionRequest>()
     private var pendingAudioPermissionWebView: WebView? = null
     private var audioPermissionInFlight = false
@@ -204,6 +205,7 @@ internal class SessionWebActivity : NativeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         id = intent.getStringExtra(EXTRA_ID).orEmpty()
+        notifications.select(id, intent)
         setContentView(R.layout.activity_session_web)
 
         rootContainer = findViewById(R.id.rootContainer)
@@ -263,13 +265,15 @@ internal class SessionWebActivity : NativeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
         val targetId = intent.getStringExtra(EXTRA_ID).orEmpty()
-        if (targetId.isNotBlank()) switchToHost(targetId)
+        if (targetId.isBlank() || deleting || runCatching { store.get(targetId) }.getOrNull() == null) return
+        setIntent(intent)
+        switchToHost(targetId, intent)
     }
 
     override fun onResume() {
         super.onResume()
+        notifications.activate()
         refreshHostUi()
         if (reconnectOnResume && !revoked) {
             reconnectOnResume = false
@@ -322,9 +326,12 @@ internal class SessionWebActivity : NativeActivity() {
         if (switcherSheet.isShowing) switcherSheet.refresh()
     }
 
-    private fun switchToHost(targetId: String) {
+    private fun switchToHost(targetId: String, incoming: Intent? = null) {
         switcherSheet.dismiss()
-        if (targetId == id && !revoked && !failed) return
+        val reusePage = targetId == id && !revoked && !failed
+        if (!reusePage) notifications.resetPage()
+        notifications.select(targetId, incoming)
+        if (reusePage) return
         connection?.cancel()
         connection = null
         fallbackJob?.cancel()
@@ -468,6 +475,9 @@ internal class SessionWebActivity : NativeActivity() {
             setSupportMultipleWindows(true)
         }
         view.addJavascriptInterface(AndroidHostSwitcherBridge(view, themeGeneration), BRIDGE_NAME)
+        notifications.install(view, selected, id) {
+            web === view && !isFinishing && !isDestroyed && !failed && !revoked
+        }
         view.webViewClient = SessionClient(selected, relayV2, relayOrigin, themeGeneration)
         view.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<android.net.Uri>>, params: FileChooserParams): Boolean {
@@ -563,6 +573,10 @@ internal class SessionWebActivity : NativeActivity() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             blockForeignRequest(request, selected, extraSubresourceOrigins)
 
+        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+            if (web === view) notifications.resetPage()
+        }
+
         override fun onPageCommitVisible(view: WebView, url: String) {
             if (web !== view || failed || Origin.parse(url) != selected) return
             authRecovery = authRecovery.onPageVisible(SystemClock.elapsedRealtime())
@@ -572,6 +586,8 @@ internal class SessionWebActivity : NativeActivity() {
             updatePillStatusDot()
             coverActive = false
             view.isVisible = true
+            // The notification predicate checks document.hasFocus() before the first tap too.
+            if (!opened && !switcherSheet.isShowing) view.requestFocus()
             revealWebViewOverCover()
             chromeThemeState.onPageCommitVisible(themeGeneration)?.let(::applyWebChromeTheme)
             if (!themeSyncScriptInstalled || !chromeThemeState.hasAppliedTheme) {
@@ -850,6 +866,7 @@ internal class SessionWebActivity : NativeActivity() {
 
     private fun showRevoked() {
         revoked = true
+        notifications.clear(id)
         retry.setText(R.string.scan_again)
         showError(R.string.token_invalid)
         if (!isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
@@ -903,6 +920,7 @@ internal class SessionWebActivity : NativeActivity() {
                         BrowserBoundary.initialize(uiExecutor)
                         BrowserBoundary.deleteProfileData(applicationContext, profile.id)
                         store.delete(profile.id)
+                        notifications.clear(profile.id)
                         val remaining = store.list()
                         if (deletingCurrent) {
                             if (remaining.isEmpty()) {
@@ -946,6 +964,7 @@ internal class SessionWebActivity : NativeActivity() {
     }
 
     private fun closeWebView() {
+        notifications.resetPage()
         opened = false
         pageFinishedAtMillis = null
         chromeThemeState.invalidateSession()

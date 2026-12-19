@@ -82,4 +82,10 @@
     <string name="drawer_title">Switch computer</string>
     <string name="drawer_active_badge">Active</string>
     <string name="drawer_all_hosts">All computers</string>
+    <string name="notification_turn">Task completed</string>
+    <string name="notification_error">Task failed</string>
+    <string name="notification_approval">Approval needed</string>
+    <string name="notification_question">Reply needed</string>
+    <string name="notification_test">Test notification</string>
+    <string name="notification_private">New task activity</string>
 </resources>
